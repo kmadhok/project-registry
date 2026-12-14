@@ -30,6 +30,15 @@ def test_build_digests_are_trackable_but_root_build_is_ignored():
     assert root_build.returncode == 0
 
 
+def test_private_activity_export_is_ignored():
+    activity = subprocess.run(
+        ["git", "check-ignore", "-q", "data/activity.json"],
+        cwd=ROOT,
+        check=False,
+    )
+    assert activity.returncode == 0
+
+
 def _subcommands(parser: argparse.ArgumentParser) -> dict[str, set[str]]:
     top = next(
         action

@@ -13,6 +13,8 @@ dist/
 # Proposals and the audit log stay tracked so change history is durable.
 data/github/
 data/portfolio.json
+# Private activity export read by `registry conflicts` (written by a separate exporter).
+data/activity.json
 
 # Ephemeral autonomous-builder coordination files. Journal, state, and
 # digests remain tracked.

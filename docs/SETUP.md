@@ -168,3 +168,61 @@ findings. The repository's own [`.project-meta.yaml`](../.project-meta.yaml) is
 a complete v1 example. See the
 [repository-hygiene findings](FINDINGS_REPO_HYGIENE.md) for the original evidence
 behind this convention.
+
+## 7. Activity export for the conflict preflight (optional)
+
+`registry conflicts` (MCP: `check_work_conflicts`) answers "is live work
+already on this branch or these files?" before an agent starts. It is offline
+and read-only: it reads `data/activity.json` and `data/build/lease.json`
+inside the registry root, calls no API, and changes no intent or lease.
+
+A separate exporter writes `data/activity.json` (gitignored; it is private):
+
+```json
+{"schema": 1, "captured_at": "2026-12-13T12:00:00Z",
+ "activities": [{"repo": "kmadhok/example", "source": "git|t3|github",
+                 "title": "...", "link": "https://... (optional)",
+                 "branch": "feat/x (optional)", "paths": ["src/a.py"],
+                 "status": "running|dirty|open|idle",
+                 "updated_at": "2026-12-13T11:55:00Z"}]}
+```
+
+```bash
+registry conflicts --repo kmadhok/example --branch feat/x --path src/a.py
+registry conflicts --project example --inventory --json
+```
+
+| Verdict | Exit | Meaning |
+|---|---:|---|
+| `collision` | 1 | Live work on the same branch, or on overlapping files or directories. |
+| `caution` | 4 | Live work in the same repository whose files are unknown (includes a held builder lease). |
+| `unknown` | 4 | No usable fresh evidence: missing, stale, invalid, oversized or truncated export, or stale/unconfirmed activity that may overlap. |
+| `clear` | 0 | A fresh, complete export shows no overlapping live work. |
+
+Repositories match on the full `owner/name` (GitHub URLs are normalized), so
+`alice/tool` never matches `bob/tool`. Paths are repo-relative; absolute
+paths, `..`, and control characters are rejected. The export must be a
+regular file inside the root (no symlink out, at most 4 MiB, 5,000
+activities, 1,000 paths each). Defaults: activity older than 120 minutes is
+unverified; an export older than 60 minutes cannot give `clear`
+(`--stale-after-minutes`, `--max-export-age-minutes`). `--inventory` adds a
+read-only list of repos with activity but no registry project, repos claimed
+by several projects, and live work in related projects.
+
+To export dirty worktrees for selected repositories, run this from a registry checkout.
+Use a private registry directory with a pre-existing data folder. Each path is a trusted
+local checkout. One path per repository includes its other linked worktrees.
+
+```sh
+umask 077
+tmp=$(mktemp "$REGISTRY_ROOT/data/activity.XXXXXX") &&
+python3 scripts/export_activity.py owner/name="$HOME/projects/name" > "$tmp" &&
+mv "$tmp" "$REGISTRY_ROOT/data/activity.json"
+```
+
+Add `--include path.json` for each additional schema 1 export from another machine,
+T3 or GitHub. The oldest capture time applies. The bundled script only checks Git.
+It records `covered_repos` so an unscanned repository cannot be cleared. It can miss
+activity on clean branches, remote machines, or in an agent that hasn't written a file.
+Check active conversations and PRs as well. Treat a clear verdict as evidence limited to
+the supplied sources. The snapshot omits file contents but contains private path names.

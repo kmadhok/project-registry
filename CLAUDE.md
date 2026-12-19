@@ -32,6 +32,7 @@ It does three things, built in this order:
 | `data/build/lease.json`, `STOP` | builder / owner | lease by `build start`; `STOP` by hand | ephemeral, gitignored |
 | `data/proposals/`, `data/audit_log.jsonl` | registry | proposal workflow | change history |
 | `data/understanding/` | unsettled | out-of-band | hints, never authority |
+| `data/activity.json` | owner's exporter | a separate activity exporter (git, T3, GitHub) | private evidence for `registry conflicts`, gitignored, never authority |
 | `docs/SPEC.md` *(in each target repo)* | builder | planner agent, via reviewed `plan` PRs | agent-owned roadmap |
 | `.project-meta.yaml` *(in each target repo)* | builder, owner-reviewed | `bootstrap_contract` chunk | executable boundary: test commands, `personal_data`, `forbidden_paths` |
 
@@ -156,6 +157,7 @@ registry prs [--draft] [--ready] # cached open pull requests
 registry issues [--label <name>] # cached issues carrying watched labels
 registry attention              # GitHub work needing a human, with the rule per signal
 registry mismatches             # registry intent vs GitHub state; exit 1 on errors
+registry conflicts --repo <owner/name> [--branch <b>] [--path <p>]... # offline preflight before starting work: exit 0 clear, 1 collision, 4 not proven safe; add --inventory/--json
 registry rules                  # signal and mismatch rule catalogue
 registry review-queue           # projects due for a deliberate review
 registry sync-status            # when GitHub evidence was last refreshed

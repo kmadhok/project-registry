@@ -23,6 +23,13 @@ from typing import Any, Callable, Iterable, TextIO
 from ..briefs import build_briefs_status, build_sync_status
 from ..automation import ELIGIBILITY_STATES, build_queue, readiness
 from ..contracts import parse_contract, validate_contract
+from ..conflicts import (
+    DEFAULT_MAX_EXPORT_AGE_MINUTES,
+    DEFAULT_STALE_AFTER_MINUTES,
+    MAX_QUERY_PATHS,
+    MAX_WINDOW_MINUTES,
+    check_conflicts,
+)
 from ..build import (
     BuildError,
     EVENT_TYPES,
@@ -425,6 +432,25 @@ def tool_get_outcome_status(paths: Paths, args: dict[str, Any]) -> dict[str, Any
     return _envelope(registry, snapshot, now, outcome_status(project, spec_text))
 
 
+def tool_check_work_conflicts(paths: Paths, args: dict[str, Any]) -> dict[str, Any]:
+    """Same function as `registry conflicts`; reads local files only, writes nothing."""
+    registry, snapshot, now = _context(paths)
+    report = check_conflicts(
+        registry, paths,
+        repo=args.get("repo"),
+        project_id=args.get("project_id"),
+        branch=args.get("branch"),
+        files=args.get("paths"),
+        include_inventory=bool(args.get("include_inventory", False)),
+        stale_after_minutes=args.get("stale_after_minutes", DEFAULT_STALE_AFTER_MINUTES),
+        max_export_age_minutes=args.get(
+            "max_export_age_minutes", DEFAULT_MAX_EXPORT_AGE_MINUTES
+        ),
+        now=now,
+    )
+    return _envelope(registry, snapshot, now, report)
+
+
 # -- MCP-004: refresh -----------------------------------------------------
 
 
@@ -629,6 +655,22 @@ TOOLS: tuple[Tool, ...] = (
              "project_id": {"type": "string"},
              "spec_path": {"type": "string"},
          }, ["project_id", "spec_path"]), tool_get_outcome_status, "MCP-003"),
+    Tool("check_work_conflicts",
+         "Offline preflight before starting work: live activity on the same repo, branch, or "
+         "files, from data/activity.json and the builder lease. Verdict collision, caution, "
+         "unknown, or clear; only clear is safe. Read-only.",
+         _schema({
+             "repo": {"type": "string", "maxLength": 300},
+             "project_id": {"type": "string"},
+             "branch": {"type": "string", "maxLength": 255},
+             "paths": {"type": "array", "items": {"type": "string", "maxLength": 1024},
+                       "maxItems": MAX_QUERY_PATHS},
+             "include_inventory": {"type": "boolean"},
+             "stale_after_minutes": {"type": "integer", "minimum": 1,
+                                     "maximum": MAX_WINDOW_MINUTES},
+             "max_export_age_minutes": {"type": "integer", "minimum": 1,
+                                        "maximum": MAX_WINDOW_MINUTES},
+         }), tool_check_work_conflicts, "MCP-003"),
 
     Tool("refresh_github", "Re-read GitHub into the local snapshot. Read-only with respect to GitHub.",
          _schema({

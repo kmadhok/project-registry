@@ -16,6 +16,13 @@ from typing import Any, Sequence
 
 from .briefs import build_briefs_status, build_sync_status
 from .contracts import parse_contract, validate_contract
+from .conflicts import (
+    DEFAULT_MAX_EXPORT_AGE_MINUTES,
+    DEFAULT_STALE_AFTER_MINUTES,
+    ConflictInputError,
+    check_conflicts,
+    render_conflicts_text,
+)
 from .automation import ELIGIBILITY_STATES, build_queue, readiness
 from .build import (
     BuildError,
@@ -605,6 +612,28 @@ def cmd_rules(args, paths, now) -> int:
             print(f"  {rule['id']:38} {rule['severity']:10} {rule['description']}")
         print()
     return 0
+
+
+def cmd_conflicts(args, paths, now) -> int:
+    registry = load_registry(paths)
+    try:
+        report = check_conflicts(
+            registry, paths,
+            repo=args.repo,
+            project_id=args.project,
+            branch=args.branch,
+            files=args.path or [],
+            include_inventory=args.inventory,
+            stale_after_minutes=args.stale_after_minutes,
+            max_export_age_minutes=args.max_export_age_minutes,
+            now=now,
+        )
+    except ConflictInputError as exc:
+        print(f"conflicts: {exc}", file=sys.stderr)
+        return 2
+    if not emit(report, args):
+        print(render_conflicts_text(report))
+    return report["exit_code"]
 
 
 def cmd_dashboard(args, paths, now) -> int:
@@ -1379,6 +1408,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     add("mismatches", cmd_mismatches, "Conflicts between registry intent and GitHub.")
     add("rules", cmd_rules, "Describe the signal and mismatch rules.")
+
+    sub = add("conflicts", cmd_conflicts,
+              "Offline preflight: does live work already touch this repo, branch, or files?")
+    sub.add_argument("--repo", help="owner/name or a github.com URL.")
+    sub.add_argument("--project", help="Registry project id; uses its repo.")
+    sub.add_argument("--branch", help="Branch you plan to work on.")
+    sub.add_argument("--path", action="append", metavar="PATH",
+                     help="Repo-relative file or directory you plan to change (repeatable).")
+    sub.add_argument("--inventory", action="store_true",
+                     help="Add the read-only inventory of unmatched repo relationships.")
+    sub.add_argument("--stale-after-minutes", type=int, default=DEFAULT_STALE_AFTER_MINUTES,
+                     help="Activity older than this is unverified, not live (default: %(default)s).")
+    sub.add_argument("--max-export-age-minutes", type=int,
+                     default=DEFAULT_MAX_EXPORT_AGE_MINUTES,
+                     help="An older data/activity.json cannot give a clear verdict "
+                          "(default: %(default)s).")
 
     sub = add("dashboard", cmd_dashboard, "Generate the portfolio dashboard.")
     sub.add_argument("-o", "--output", help="Output path, or - for stdout.")

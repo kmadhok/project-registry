@@ -45,6 +45,7 @@ registry sync --repo owner/repo          # refresh one repo while preserving all
 registry prs                             # open PRs across the portfolio
 registry attention                       # work needing a human, with the rule behind each signal
 registry mismatches                      # where registry intent and GitHub disagree
+registry conflicts --repo owner/name --branch b --path src/a.py  # offline preflight: live work on this branch or these files?
 registry push-report                     # push-run totals and cached linked-PR states
 registry build-report                    # autonomous build-run and chunk metrics
 registry build-health            # did the builder run when expected? status, last run, weekdays missed; add --json
@@ -92,7 +93,7 @@ registry audit
 registry mcp                  # JSON-RPC 2.0 over stdio
 ```
 
-35 tools: project queries, next actions and review recommendations, portfolio-wide PR and issue views, a GitHub refresh, and the propose/apply pair. The builder tools are `get_brief_status`, `get_build_report`, `get_build_queue`, `validate_project_readiness`, `get_build_context`, `begin_build_run`, `record_build_event`, `finish_build_run`, `reconcile_build_runs`, `validate_contract`, `validate_spec`, and `get_outcome_status`. Every response carries `source_timestamps` so a client can tell live data from cached data. Build lifecycle writes are confined to `data/build/`; no tool mutates GitHub.
+36 tools: project queries, next actions and review recommendations, portfolio-wide PR and issue views, a GitHub refresh, and the propose/apply pair. The builder tools are `get_brief_status`, `get_build_report`, `get_build_queue`, `validate_project_readiness`, `get_build_context`, `begin_build_run`, `record_build_event`, `finish_build_run`, `reconcile_build_runs`, `validate_contract`, `validate_spec`, and `get_outcome_status`. Every response carries `source_timestamps` so a client can tell live data from cached data. Build lifecycle writes are confined to `data/build/`; no tool mutates GitHub. `check_work_conflicts` is the offline collision preflight: it reads the optional, private `data/activity.json` export and the builder lease, and never writes.
 
 **Claude Code discovers the server automatically** via [`.mcp.json`](.mcp.json) when this repo is open. Claude Desktop and global registration are covered in [docs/SETUP.md](docs/SETUP.md). Sessions without MCP still work: [`CLAUDE.md`](CLAUDE.md) gives any LLM session the CLI commands and the rules.
 
